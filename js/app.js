@@ -112,13 +112,15 @@ async function render() {
   app.dataset.view = S.view;
   const dock = [['home', 'Início', 'home'], ['courses', 'Cursos', 'tv'], ['members', 'Materiais', 'file'], ['account', 'Conta', 'user']].concat(isAdmin() ? [['admin', 'Painel', 'sliders']] : []);
   const on = S.view === 'lesson' ? 'courses' : S.view;
-  app.innerHTML = `${api.mode === 'demo' ? '<div class="demo-band">Modo demonstração: dados de exemplo, que somem ao recarregar.</div>' : ''}
+  app.innerHTML = `${api.mode === 'demo' ? `<div class="demo-band"><span>Demonstração: dados de exemplo, nada é salvo.</span><span class="demo-switch" role="group" aria-label="Ver a plataforma como"><b>Ver como:</b><button class="${isAdmin() ? '' : 'on'}" data-a="demoSwitch" data-e="aluno@demo.com" ${isAdmin() ? '' : 'aria-pressed="true"'}>Aluno</button><button class="${isAdmin() ? 'on' : ''}" data-a="demoSwitch" data-e="admin@demo.com" ${isAdmin() ? 'aria-pressed="true"' : ''}>Administrador</button></span></div>` : ''}
   <header class="top"><div class="wrap">${brandHTML()}<span class="spacer"></span>
     <button class="icon-btn" data-a="search" aria-label="Buscar aulas">${ico('search', 19)}</button>
     <button class="avatar" data-a="go" data-v="account" aria-label="Minha conta">${esc(initials(S.user))}</button></div></header>
   <main class="wrap" id="view"><div class="loading">Carregando…</div></main>
   <footer class="foot"><div class="wrap row"><span>© ${new Date().getFullYear()} ${esc(S.settings.platform_name || '')} · Todos os direitos reservados</span><span class="spacer"></span>${S.settings.support_contact ? `<span>Suporte: ${esc(S.settings.support_contact)}</span>` : ''}</div></footer>
   <nav class="dock" aria-label="Menu principal">${dock.map(([v, l, i]) => `<button class="${on === v ? 'on' : ''}" data-a="go" data-v="${v}" ${on === v ? 'aria-current="page"' : ''}>${ico(i)}<span>${l}</span></button>`).join('')}</nav>`;
+  const band = $('.demo-band');
+  document.documentElement.style.setProperty('--band-h', band ? band.offsetHeight + 'px' : '0px');
   const v = $('#view');
   try { await VIEWS[S.view](v, S.p); } catch (e) { console.error(e); v.innerHTML = `<div class="empty" style="margin-top:32px"><h2>Ops!</h2><p>${esc(e.message)}</p><button class="btn primary" data-a="go" data-v="home">Voltar ao início</button></div>`; }
 }
@@ -244,7 +246,7 @@ VIEWS.lesson = async (v, { id, l }) => {
   api.setLastWatched(c.id, les.id).catch(() => {});
   const mod = c.modules.find(m => m.lessons.includes(les));
   const prev = all[i - 1], next = all[i + 1], done = prog.has(les.id);
-  let media = '<div class="noplay"><div><h3>Vídeo ainda não enviado</h3><p class="small">No painel admin, edite esta aula e faça o upload do vídeo.</p></div></div>';
+  let media = api.mode === 'demo' ? '<div class="noplay"><div><h3>Aqui aparece o vídeo da aula</h3><p class="small">Nesta demonstração os vídeos não estão carregados. Na plataforma real, o aluno assiste aqui, com a marca d\'água do e-mail dele por cima.</p></div></div>' : '<div class="noplay"><div><h3>Vídeo ainda não enviado</h3><p class="small">No painel admin, edite esta aula e faça o upload do vídeo.</p></div></div>';
   if (les.video_type === 'embed' && embedSrc(les.embed_url)) {
     media = `<iframe src="${esc(embedSrc(les.embed_url))}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="${esc(les.title)}"></iframe>`;
   } else if (les.video_type !== 'embed' && les.video_path) {
@@ -525,6 +527,12 @@ const ACT = {
   closeModal, askYes: () => { const r = askResolve; askResolve = null; closeModal(); r && r(true); },
   logout: async () => { await api.signOut(); S.user = null; loginTab = 'in'; render(); },
   loginTab: d => { loginTab = d.t; render(); },
+  demoSwitch: async d => {
+    if ((d.e === 'admin@demo.com') === isAdmin()) return;
+    await api.signOut(); S.user = await api.signIn(d.e, 'demo123');
+    go(isAdmin() ? 'admin' : 'home');
+    toast(isAdmin() ? 'Agora você está vendo o painel do administrador.' : 'Agora você está vendo a área do aluno.');
+  },
   demoLogin: async d => { try { afterLogin(await api.signIn(d.e, 'demo123')); } catch (e) { fail(e); } },
   rail: d => { const r = document.getElementById(d.r); r && r.scrollBy({ left: r.clientWidth * 0.8 * Number(d.d), behavior: 'smooth' }); },
   toggleDone: async (d, el) => {
