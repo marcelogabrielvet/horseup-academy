@@ -20,7 +20,15 @@
 
   // ------------------------------------------------------------------ SUPABASE
   function makeSupabase() {
+    // tipo do link de e-mail (convite / recuperação), lido antes do Supabase limpar o endereço
+    const linkType = ((location.hash + location.search).match(/type=([a-z_]+)/) || [])[1] || '';
     const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+    async function users(body) { // função "admin-users"
+      const { data, error } = await sb.functions.invoke('admin-users', { body });
+      if (error) { let m = ''; try { m = (await error.context.json()).error; } catch (_) {} throw new Error(m || 'Não foi possível falar com o servidor de usuários.'); }
+      if (data && data.error) throw new Error(data.error);
+      return data;
+    }
     const ok = ({ data, error }) => { if (error) throw new Error(traduz(error.message)); return data; };
     let me = null;
     async function r2(body) { // chama a função "r2" e traduz o erro
@@ -45,7 +53,12 @@
     const del = async (table, id) => ok(await sb.from(table).delete().eq('id', id));
 
     return {
-      mode: 'supabase',
+      mode: 'supabase', linkType,
+      createUser: o => users({ action: 'create', ...o }),
+      newAccessCode: user_id => users({ action: 'new_code', user_id }),
+      deleteUser: user_id => users({ action: 'delete', user_id }),
+      firstAccess: (email, code, password) => users({ action: 'first_access', email, code, password }),
+      async markPasswordSet() { await sb.rpc('mark_password_set'); },
       session: loadMe,
       async signIn(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); return loadMe(); },
       async signUp(email, password, full_name) {
@@ -209,9 +222,9 @@
         support_contact: 'suporte@suaescola.com.br', watermark: true,
       },
       users: [
-        { id: 'u-admin', email: 'admin@demo.com', password: 'demo123', full_name: 'Professora Demo', role: 'admin', created_at: ts() },
-        { id: 'u-aluno', email: 'aluno@demo.com', password: 'demo123', full_name: 'Aluno Demo', role: 'student', created_at: ts() },
-        { id: 'u-ana', email: 'ana@exemplo.com', password: 'x', full_name: 'Ana Ribeiro', role: 'student', created_at: ts() },
+        { id: 'u-admin', email: 'admin@demo.com', password: 'demo123', full_name: 'Professora Demo', role: 'admin', password_set: true, created_at: ts() },
+        { id: 'u-aluno', email: 'aluno@demo.com', password: 'demo123', full_name: 'Aluno Demo', role: 'student', password_set: true, created_at: ts() },
+        { id: 'u-ana', email: 'ana@exemplo.com', password: 'x', full_name: 'Ana Ribeiro', role: 'student', password_set: false, created_at: ts() },
       ],
       classes: [
         { id: 'c1', name: 'Turma Março 2026', description: 'Turma regular com acesso aos cursos principais.', access_code: 'MARCO26', created_at: ts() },
@@ -272,10 +285,29 @@
       D.class_courses = D.class_courses.filter(x => cl.has(x.class_id) && cs.has(x.course_id));
       D.enrollments = D.enrollments.filter(x => cl.has(x.class_id)); D.materials = D.materials.filter(x => cl.has(x.class_id));
     }
-    const pub = u => { const { password, ...r } = u; return r; };
+    const pub = u => { const { password, code, ...r } = u; return r; };
 
+    const demoCode = () => Array.from({ length: 8 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+    const exp = () => new Date(Date.now() + 14 * 864e5).toISOString();
     return {
-      mode: 'demo',
+      mode: 'demo', linkType: '',
+      async createUser(o) {
+        const email = String(o.email).trim().toLowerCase();
+        if (D.users.some(u => u.email.toLowerCase() === email)) throw new Error('Já existe um usuário com esse e-mail.');
+        const u = { id: uid(), email, full_name: o.full_name, role: o.role === 'admin' ? 'admin' : 'student', password: null, password_set: false, created_at: new Date().toISOString() };
+        u.code = demoCode(); D.users.push(u);
+        (o.class_ids || []).forEach(class_id => D.enrollments.push({ class_id, user_id: u.id }));
+        return wait({ id: u.id, email, emailed: true, code: u.code, expires_at: exp() });
+      },
+      async newAccessCode(id) { const u = D.users.find(x => x.id === id); u.code = demoCode(); return { id, email: u.email, emailed: true, code: u.code, expires_at: exp() }; },
+      async deleteUser(id) { D.users = D.users.filter(u => u.id !== id); D.enrollments = D.enrollments.filter(e => e.user_id !== id); },
+      async firstAccess(email, code, password) {
+        const u = D.users.find(x => x.email.toLowerCase() === email.trim().toLowerCase());
+        if (!u || !u.code || u.code !== code.trim().toUpperCase()) throw new Error('E-mail ou código de acesso incorreto, ou código vencido.');
+        if (password.length < 8) throw new Error('A senha precisa ter pelo menos 8 caracteres.');
+        u.password = password; u.password_set = true; u.code = null;
+      },
+      async markPasswordSet() { if (me) me.password_set = true; },
       async session() { return me ? pub(me) : null; },
       async signIn(email, password) {
         const u = D.users.find(x => x.email.toLowerCase() === email.trim().toLowerCase() && x.password === password);

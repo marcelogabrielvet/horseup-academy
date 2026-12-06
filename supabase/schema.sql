@@ -271,6 +271,22 @@ create policy "comentários: ver com acesso" on public.lesson_comments for selec
 create policy "comentários: escrever com acesso" on public.lesson_comments for insert with check (user_id = auth.uid() and public.lesson_access(lesson_id));
 create policy "comentários: apagar o próprio ou admin" on public.lesson_comments for delete using (user_id = auth.uid() or public.is_admin());
 
+-- ---------- CADASTRO PELO ADMINISTRADOR (código de primeiro acesso; sem políticas = só o servidor acessa) ----------
+alter table public.profiles add column if not exists password_set boolean default false;
+create table if not exists public.account_setup (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  code_hash text not null,
+  expires_at timestamptz not null,
+  attempts int default 0,
+  created_at timestamptz default now()
+);
+alter table public.account_setup enable row level security;
+create or replace function public.mark_password_set() returns void
+language sql security definer set search_path = public as $$
+  update public.profiles set password_set = true where id = auth.uid();
+$$;
+grant execute on function public.mark_password_set() to authenticated;
+
 -- ---------- ARMAZENAMENTO DE ARQUIVOS ----------
 -- videos    -> PRIVADO  (pasta = id do curso)   só quem tem acesso ao curso gera link temporário
 -- lesson-files -> PRIVADO (pasta = id do curso)  material complementar das aulas
@@ -300,7 +316,8 @@ create policy "admin: alterar" on storage.objects for update using (bucket_id in
 create policy "admin: apagar"  on storage.objects for delete using (bucket_id in ('videos','lesson-files','materials','branding') and public.is_admin());
 
 -- =====================================================================
---  DEPOIS DE CRIAR SUA CONTA NA PLATAFORMA, torne-se administrador(a):
+--  O primeiro administrador é criado pela função admin-users (ação bootstrap).
+--  Alternativa manual, depois que a conta existir:
 --  (troque pelo seu e-mail e rode só esta linha)
 --
 --  update public.profiles set role = 'admin' where email = 'seu@email.com';

@@ -135,15 +135,17 @@ function loginView() {
       <div class="field"><label for="lp">Senha</label><input id="lp" name="password" type="password" required autocomplete="current-password"></div>
       <button class="btn primary" style="width:100%">Entrar</button>
       <p class="small muted" style="margin-top:14px"><a href="#" data-a="loginTab" data-t="reset">Esqueci minha senha</a></p></form>`,
-    up: `<form data-f="signup"><div class="field"><label for="sn">Nome completo</label><input id="sn" name="name" type="text" required autocomplete="name"></div>
-      <div class="field"><label for="se">E-mail</label><input id="se" name="email" type="email" required autocomplete="email"></div>
-      <div class="field"><label for="sp">Senha (mín. 6 caracteres)</label><input id="sp" name="password" type="password" minlength="6" required autocomplete="new-password"></div>
-      <div class="field"><label for="sc">Código da turma</label><input id="sc" name="code" type="text" placeholder="Ex.: MARCO26" style="text-transform:uppercase"><div class="hint">Você recebe esse código da escola. Pode informar depois também.</div></div>
-      <button class="btn primary" style="width:100%">Criar minha conta</button></form>`,
-    reset: `<form data-f="reset"><p class="muted">Informe seu e-mail e enviaremos um link para criar uma nova senha.</p>
-      <div class="field"><label for="re">E-mail</label><input id="re" name="email" type="email" required></div>
+    first: `<form data-f="first"><p class="muted small" style="margin-top:0">Recebeu da HorseUp um <b>código de primeiro acesso</b>? Use-o aqui para criar a sua senha.</p>
+      <div class="field"><label for="fe">E-mail</label><input id="fe" name="email" type="email" required autocomplete="email"></div>
+      <div class="field"><label for="fc">Código de primeiro acesso</label><input id="fc" name="code" type="text" required autocomplete="one-time-code" placeholder="Ex.: K7Q2M9XA" style="text-transform:uppercase;letter-spacing:.08em"></div>
+      <div class="field"><label for="fp">Crie sua senha (mín. 8 caracteres)</label><input id="fp" name="password" type="password" minlength="8" required autocomplete="new-password"></div>
+      <div class="field"><label for="fp2">Repita a senha</label><input id="fp2" name="password2" type="password" minlength="8" required autocomplete="new-password"></div>
+      <button class="btn primary" style="width:100%">Criar senha e entrar</button></form>`,
+    reset: `<form data-f="reset"><p class="muted">Informe seu e-mail. Enviaremos um link para você criar uma nova senha.</p>
+      <div class="field"><label for="re">E-mail</label><input id="re" name="email" type="email" required autocomplete="email"></div>
       <button class="btn primary" style="width:100%">Enviar link</button>
-      <p class="small" style="margin-top:14px"><a href="#" data-a="loginTab" data-t="in">Voltar para entrar</a></p></form>`,
+      <p class="small muted" style="margin-top:16px">Recebeu um <b>código de acesso</b> da HorseUp? <a href="#" data-a="loginTab" data-t="first">Use o código aqui</a>.</p>
+      <p class="small" style="margin-top:8px"><a href="#" data-a="loginTab" data-t="in">Voltar para entrar</a></p></form>`,
   };
   return `<div class="login">
     <section class="login-art${art}">
@@ -153,7 +155,7 @@ function loginView() {
       <div><h1>${esc(s.welcome_title || 'Bem-vindo(a)!')}</h1><p style="font-size:18px;max-width:520px">${esc(s.welcome_text || '')}</p></div>
     </section>
     <section class="login-form"><div class="box">
-      ${loginTab !== 'reset' ? `<div class="tabs"><button class="${loginTab === 'in' ? 'on' : ''}" data-a="loginTab" data-t="in">Entrar</button><button class="${loginTab === 'up' ? 'on' : ''}" data-a="loginTab" data-t="up">Criar conta</button></div>` : '<h2>Recuperar senha</h2>'}
+      ${loginTab !== 'reset' ? `<div class="tabs"><button class="${loginTab === 'in' ? 'on' : ''}" data-a="loginTab" data-t="in">Entrar</button><button class="${loginTab === 'first' ? 'on' : ''}" data-a="loginTab" data-t="first">Primeiro acesso</button></div>` : '<h2>Esqueci minha senha</h2>'}
       ${forms[loginTab]}
       ${api.mode === 'demo' ? `<div class="demo-box"><b>Modo demonstração</b><p style="margin:6px 0 10px">Experimente os dois lados da plataforma:</p><div class="row"><button class="btn primary sm" data-a="demoLogin" data-e="admin@demo.com">Entrar como Admin</button><button class="btn accent sm" data-a="demoLogin" data-e="aluno@demo.com">Entrar como Aluno</button></div></div>` : ''}
       ${s.support_contact ? `<p class="small muted" style="margin-top:20px">Precisa de ajuda? ${esc(s.support_contact)}</p>` : ''}
@@ -185,7 +187,7 @@ const rail = (title, items) => { const id = 'r' + (++railN); return `<section cl
   <button class="icon-btn" data-a="rail" data-r="${id}" data-d="-1" aria-label="Anterior">${ico('back', 18)}</button><button class="icon-btn" data-a="rail" data-r="${id}" data-d="1" aria-label="Próximo">${ico('next', 18)}</button></div>
   <div class="rail" id="${id}">${items.join('')}</div></section>`; };
 const joinForm = () => `<form class="join" data-f="join"><input name="code" type="text" placeholder="Código da turma" required aria-label="Código da turma"><button class="btn primary">Liberar acesso</button></form>`;
-const noCourses = () => `<div class="empty"><div class="big">${ico('tv')}</div><h2>Nenhum curso liberado ainda</h2><p class="muted">Digite o código da sua turma para liberar as aulas.</p>${joinForm()}</div>`;
+const noCourses = () => `<div class="empty"><div class="big">${ico('tv')}</div><h2>Nenhum curso liberado ainda</h2><p class="muted">Seus cursos aparecem aqui assim que a HorseUp liberar a sua turma.${S.settings.support_contact ? ' Dúvidas: ' + esc(S.settings.support_contact) : ''}</p></div>`;
 
 // ---------------------------------------------------------------- INÍCIO
 VIEWS.home = async (v) => {
@@ -225,7 +227,7 @@ VIEWS.courses = async (v) => {
   const groups = isAdmin() ? [{ name: 'Todos os cursos', list: courses }] : classes.map(c => ({ name: c.name, list: courses.filter(k => c.courseIds.includes(k.id)) })).filter(g => g.list.length);
   v.innerHTML = `<div class="page-h"><span class="muted small">Olá, ${esc(first(S.user.full_name) || 'aluno(a)')}</span><h1>Meus cursos</h1></div>
     ${groups.length ? groups.map(g => `<section class="shelf"><div class="shelf-h"><h3>${esc(g.name)}</h3></div><div class="grid-tiles">${g.list.map(c => tile(cover(c), c.title, pct(c.lessonIds, prog), { 'data-a': 'openCourse', 'data-id': c.id }, { tag: c.published ? '' : 'Rascunho', sub: c.lessonIds.length + ' aulas' })).join('')}</div></section>`).join('') : noCourses()}
-    ${groups.length && !isAdmin() ? `<section class="shelf card"><h3>Tem o código de outra turma?</h3><p class="muted small">Digite aqui para liberar os cursos e materiais dela.</p>${joinForm()}</section>` : ''}`;
+`;
 };
 
 // ---------------------------------------------------------------- AULA
@@ -307,7 +309,7 @@ VIEWS.account = async (v) => {
     <div class="card"><div class="row"><span class="avatar xl">${esc(initials(u))}</span><div><h3 style="margin:0">${esc(u.full_name || 'Sem nome')}</h3><div class="muted small">${esc(u.email)}</div><span class="badge ${isAdmin() ? 'ok' : ''}">${isAdmin() ? 'Administrador(a)' : 'Aluno(a)'}</span></div></div>
       <form data-f="myname" style="margin-top:18px"><input name="name" type="text" value="${esc(u.full_name)}" placeholder="Seu nome completo" required aria-label="Seu nome"><button class="btn">Salvar nome</button></form></div>
     <div class="card"><h3>Minhas turmas</h3><div class="chips" style="margin-top:4px">${classes.map(c => `<span class="chip static">${esc(c.name)}</span>`).join('') || '<span class="muted small">Nenhuma turma ainda.</span>'}</div>
-      ${isAdmin() ? '' : `<p class="small muted">Recebeu um código novo? Digite abaixo.</p>${joinForm()}`}</div>
+</div>
     <div class="card"><h3>Trocar senha</h3><form data-f="newpw"><input name="password" type="password" minlength="6" required placeholder="Nova senha (mín. 6 caracteres)" aria-label="Nova senha" autocomplete="new-password"><button class="btn">Atualizar senha</button></form></div>
     <div><button class="btn ghost" data-a="logout">Sair da conta</button></div></div>`;
 };
@@ -316,7 +318,7 @@ VIEWS.account = async (v) => {
 VIEWS.members = async (v, p) => {
   const [classes, courses] = await Promise.all([api.myClasses(), api.listCourses()]);
   const head = `<div class="page-h"><span class="muted small">Olá, ${esc(first(S.user.full_name) || 'aluno(a)')}</span><h1>Materiais da turma</h1></div>`;
-  if (!classes.length) { v.innerHTML = `${head}<div class="empty"><div class="big">${ico('file')}</div><h2>Você ainda não está em nenhuma turma</h2><p class="muted">Digite o código que a escola enviou para liberar os materiais exclusivos.</p>${joinForm()}</div>`; return; }
+  if (!classes.length) { v.innerHTML = `${head}<div class="empty"><div class="big">${ico('file')}</div><h2>Você ainda não está em nenhuma turma</h2><p class="muted">Os materiais aparecem aqui assim que a HorseUp incluir você em uma turma.</p></div>`; return; }
   const cur = classes.find(c => c.id === p.classId) || classes[0];
   const mats = await api.listMaterials(cur.id);
   const cs = courses.filter(c => cur.courseIds.includes(c.id));
@@ -331,7 +333,7 @@ const fileCard = (m, admin) => `<div class="file"><span class="ext" style="backg
   <div class="row"><button class="btn primary sm" data-a="openFile" data-path="${esc(m.file_path)}" data-n="${esc(m.file_name)}">Abrir</button>${admin === true ? `<button class="btn danger sm" data-a="delMaterial" data-id="${esc(m.id)}" data-path="${esc(m.file_path)}">Excluir</button>` : ''}</div></div></div>`;
 
 // ---------------------------------------------------------------- PAINEL ADMIN
-const ATABS = [['overview', 'Visão geral'], ['brand', 'Identidade visual'], ['courses', 'Cursos e aulas'], ['classes', 'Turmas'], ['students', 'Alunos'], ['materials', 'Materiais']];
+const ATABS = [['overview', 'Visão geral'], ['brand', 'Identidade visual'], ['courses', 'Cursos e aulas'], ['classes', 'Turmas'], ['students', 'Usuários'], ['materials', 'Materiais']];
 VIEWS.admin = async (v, p) => {
   if (!isAdmin()) throw new Error('Acesso restrito à administração.');
   const tab = p.tab || 'overview';
@@ -423,19 +425,47 @@ ADMIN.classes = async (el) => {
 // --- Alunos
 ADMIN.students = async (el) => {
   const [students, classes] = await Promise.all([api.listStudents(), api.listClasses()]);
-  CUR.students = students;
+  CUR.students = students; CUR.classes = classes;
   const cname = id => classes.find(c => c.id === id)?.name || '—';
-  el.innerHTML = `<h1>Alunos</h1><p class="muted">O aluno cria a própria conta na tela de login (com o código da turma). Aqui você também pode colocar alguém numa turma pelo e-mail.</p>
-    <form class="card row" data-f="enroll" style="margin-bottom:20px"><input name="email" type="email" placeholder="E-mail do aluno" required style="flex:2 1 220px" aria-label="E-mail do aluno">
-      <select name="class" required style="flex:1 1 180px" aria-label="Turma">${classes.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button class="btn primary" ${classes.length ? '' : 'disabled'}>Adicionar à turma</button></form>
-    <input type="search" placeholder="Buscar por nome ou e-mail…" data-filter="#stud-tbl" style="margin-bottom:12px" aria-label="Buscar alunos">
-    <div class="card" style="padding:8px 16px"><table class="tbl" id="stud-tbl"><thead><tr><th>Nome</th><th>E-mail</th><th>Turmas</th><th>Perfil</th></tr></thead><tbody>
-    ${students.map(s => `<tr data-q="${esc(((s.full_name || '') + ' ' + s.email).toLowerCase())}"><td><b>${esc(s.full_name || '—')}</b></td><td>${esc(s.email)}</td>
+  const pending = students.filter(s => !s.password_set).length;
+  el.innerHTML = `<div class="row" style="margin-bottom:6px"><h1 style="margin:0">Usuários</h1><span class="spacer"></span><button class="btn primary" data-a="userForm">+ Cadastrar usuário</button></div>
+    <p class="muted">Só a administração cria contas. Ao cadastrar, a pessoa recebe um <b>e-mail com o link para criar a senha</b>, e você recebe um <b>código de reserva</b> para mandar por WhatsApp se o e-mail não chegar.${pending ? ` <b>${pending}</b> aguardando o primeiro acesso.` : ''}</p>
+    <form class="card row" data-f="enroll" style="margin-bottom:20px"><b style="flex:1 1 100%">Incluir alguém já cadastrado em uma turma</b><input name="email" type="email" placeholder="E-mail do usuário" required style="flex:2 1 220px" aria-label="E-mail do usuário">
+      <select name="class" required style="flex:1 1 180px" aria-label="Turma">${classes.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button class="btn" ${classes.length ? '' : 'disabled'}>Incluir na turma</button></form>
+    <input type="search" placeholder="Buscar por nome ou e-mail…" data-filter="#stud-tbl" style="margin-bottom:12px" aria-label="Buscar usuários">
+    <div class="card" style="padding:8px 16px"><table class="tbl" id="stud-tbl"><thead><tr><th>Nome</th><th>Situação</th><th>Turmas</th><th>Ações</th></tr></thead><tbody>
+    ${students.map(s => `<tr data-q="${esc(((s.full_name || '') + ' ' + s.email).toLowerCase())}"><td><b>${esc(s.full_name || '—')}</b><div class="small muted">${esc(s.email)}</div></td>
+      <td>${s.role === 'admin' ? '<span class="badge ok">Administrador</span> ' : ''}${s.password_set ? '<span class="badge ok">Ativo</span>' : '<span class="badge warn">Aguardando 1º acesso</span>'}</td>
       <td><div class="row" style="gap:6px">${s.classIds.map(id => `<span class="chip static">${esc(cname(id))}<button data-a="unenroll" data-c="${esc(id)}" data-u="${esc(s.id)}" aria-label="Remover da turma">×</button></span>`).join('') || '<span class="muted small">Sem turma</span>'}</div></td>
-      <td>${s.id === S.user.id ? '<span class="badge ok">Você</span>' : `<button class="btn sm ${s.role === 'admin' ? 'danger' : ''}" data-a="role" data-u="${esc(s.id)}" data-r="${s.role === 'admin' ? 'student' : 'admin'}">${s.role === 'admin' ? 'Remover admin' : 'Tornar admin'}</button>`}</td></tr>`).join('')}
+      <td>${s.id === S.user.id ? '<span class="badge">Você</span>' : `<div class="row" style="gap:6px">
+        <button class="btn sm" data-a="newCode" data-u="${esc(s.id)}">${s.password_set ? 'Gerar código p/ nova senha' : 'Novo código de acesso'}</button>
+        <button class="btn sm" data-a="role" data-u="${esc(s.id)}" data-r="${s.role === 'admin' ? 'student' : 'admin'}">${s.role === 'admin' ? 'Tornar aluno' : 'Tornar admin'}</button>
+        <button class="btn danger sm" data-a="delUser" data-u="${esc(s.id)}">Excluir</button></div>`}</td></tr>`).join('')}
     </tbody></table></div>`;
 };
-
+function showAccessCode(r, name) {
+  const link = location.origin + location.pathname.replace(/demo\/?$/, '');
+  const txt = `Olá${name ? ' ' + first(name) : ''}! Seu acesso à ${S.settings.platform_name || 'plataforma'} está pronto.\n\n1) Acesse: ${link}\n2) Clique em "Primeiro acesso"\n3) Informe seu e-mail (${r.email}) e o código: ${r.code}\n4) Crie a sua senha\n\nO código vale até ${fmtDate(r.expires_at)}.`;
+  CUR.lastInvite = txt;
+  const head = r.emailed
+    ? `<p><b>E-mail enviado</b> para <b>${esc(r.email)}</b> com o link para criar a senha. Peça para a pessoa olhar também a caixa de spam.</p><p class="muted small">Se o e-mail não chegar, envie o código abaixo por WhatsApp: ele vale até ${esc(fmtDate(r.expires_at))}.</p>`
+    : `<p>Envie este código para <b>${esc(r.email)}</b>. Ele vale até <b>${esc(fmtDate(r.expires_at))}</b> e só pode ser usado uma vez.</p>${api.mode === 'supabase' ? '<p class="hint">O envio automático por e-mail ainda não está ativo (falta configurar o Gmail no Supabase). Por enquanto, mande o código.</p>' : ''}`;
+  modal(r.emailed ? 'Convite enviado' : 'Código de primeiro acesso', `${head}
+    <p style="text-align:center;margin:18px 0"><span class="code" style="font-size:28px;padding:10px 18px">${esc(r.code)}</span></p>
+    <label for="inv">Mensagem pronta (WhatsApp ou e-mail)</label><textarea id="inv" readonly style="min-height:190px">${esc(txt)}</textarea>
+    <p class="hint">Por segurança, este código não fica visível depois. Se perder, gere um novo na lista de usuários.</p>
+    <div class="modal-f"><button class="btn primary" data-a="copyInvite">Copiar mensagem</button><button class="btn ghost" data-a="closeModal">Fechar</button></div>`);
+}
+function userFormHTML(classes) {
+  return `<form data-f="createUser">
+    <div class="field"><label for="un">Nome completo</label><input id="un" name="full_name" type="text" required autocomplete="off"></div>
+    <div class="field"><label for="ue">E-mail</label><input id="ue" name="email" type="email" required autocomplete="off"><div class="hint">É com este e-mail que a pessoa vai entrar.</div></div>
+    <div class="field"><label>Perfil</label>
+      <label class="check"><input type="radio" name="role" value="student" checked> Aluno(a): vê só os cursos e materiais das turmas dele(a)</label>
+      <label class="check"><input type="radio" name="role" value="admin"> Administrador(a): acesso total ao painel</label></div>
+    <div class="field"><label>Turmas</label>${classes.map(c => `<label class="check"><input type="checkbox" name="classes" value="${esc(c.id)}"> ${esc(c.name)}</label>`).join('') || '<p class="muted small">Nenhuma turma criada ainda. Você pode incluir depois.</p>'}</div>
+    <div class="modal-f"><button type="button" class="btn ghost" data-a="closeModal">Cancelar</button><button class="btn primary">Cadastrar e gerar código</button></div></form>`;
+}
 // --- Materiais
 ADMIN.materials = async (el, p) => {
   const classes = await api.listClasses();
@@ -606,6 +636,18 @@ const ACT = {
     catch (_) { modal('Convite da turma', `<p class="muted small">Copie o texto abaixo:</p><textarea readonly style="min-height:150px">${esc(txt)}</textarea>`); }
   },
   // alunos
+  userForm: async () => { const classes = CUR.classes || await api.listClasses(); modal('Cadastrar usuário', userFormHTML(classes)); },
+  newCode: async d => {
+    const u = CUR.students.find(x => x.id === d.u);
+    if (u.password_set && !await ask(`Gerar um código para ${u.email} criar uma nova senha? A senha atual continua valendo até a pessoa usar o código.`, 'Gerar código')) return;
+    try { showAccessCode(await api.newAccessCode(d.u), u.full_name); } catch (e) { fail(e); }
+  },
+  delUser: async d => {
+    const u = CUR.students.find(x => x.id === d.u);
+    if (!await ask(`Excluir a conta de ${u.email}? A pessoa perde o acesso e o progresso dela é apagado. Não dá para desfazer.`)) return;
+    try { await api.deleteUser(d.u); toast('Usuário excluído.'); go('admin', { tab: 'students' }); } catch (e) { fail(e); }
+  },
+  copyInvite: async () => { try { await navigator.clipboard.writeText(CUR.lastInvite); toast('Mensagem copiada!'); } catch (_) { const t = $('#inv'); t.select(); toast('Selecione e copie o texto (Ctrl+C).'); } },
   unenroll: async d => { if (!await ask('Remover o aluno desta turma?', 'Remover')) return; try { await api.removeEnrollment(d.c, d.u); go('admin', { tab: 'students' }); } catch (e) { fail(e); } },
   role: async d => { if (!await ask(d.r === 'admin' ? 'Dar acesso total de administrador a esta pessoa?' : 'Remover acesso de administrador?', 'Confirmar')) return; try { await api.setRole(d.u, d.r); go('admin', { tab: 'students' }); } catch (e) { fail(e); } },
   delMaterial: async d => { if (!await ask('Excluir este material?')) return; try { await api.removeFiles('materials', [d.path]); await api.deleteMaterial(d.id); go('admin', { tab: 'materials', classId: S.p.classId }); } catch (e) { fail(e); } },
@@ -622,15 +664,21 @@ const FORM = {
   comment: async (fd, f) => { await api.addComment(fd.get('lesson'), String(fd.get('body')).trim()); toast('Comentário publicado!'); go('lesson', { ...S.p }); },
   myname: async fd => { const n = String(fd.get('name')).trim(); await api.updateMyName(n); S.user.full_name = n; toast('Nome atualizado!'); render(); },
   login: async fd => afterLogin(await api.signIn(fd.get('email'), fd.get('password'))),
-  signup: async fd => {
-    const code = String(fd.get('code') || '').trim();
-    const u = await api.signUp(fd.get('email'), fd.get('password'), fd.get('name'));
-    if (!u) { if (code) try { localStorage.setItem('pendingCode', code); } catch (_) {} loginTab = 'in'; render(); return toast('Conta criada! Confirme seu e-mail (veja a caixa de entrada) e depois entre.'); }
-    if (code) try { localStorage.setItem('pendingCode', code); } catch (_) {}
-    afterLogin(u);
+  reset: async fd => { await api.resetPassword(String(fd.get('email')).trim()); toast('Se o e-mail estiver cadastrado, o link chega em instantes. Veja também a caixa de spam.'); loginTab = 'in'; render(); },
+  first: async fd => {
+    const email = String(fd.get('email')).trim(), pw = String(fd.get('password'));
+    if (pw !== String(fd.get('password2'))) throw new Error('As duas senhas não são iguais.');
+    await api.firstAccess(email, String(fd.get('code')), pw);
+    toast('Senha criada! Bem-vindo(a).');
+    afterLogin(await api.signIn(email, pw));
   },
-  reset: async fd => { await api.resetPassword(fd.get('email')); toast('Se o e-mail estiver cadastrado, você receberá o link em instantes.'); loginTab = 'in'; render(); },
-  newpw: async (fd, f) => { await api.updatePassword(fd.get('password')); closeModal(); f.reset(); toast('Senha atualizada!'); },
+  newpw: async (fd, f) => {
+    const pw = String(fd.get('password'));
+    if (fd.has('password2') && pw !== String(fd.get('password2'))) throw new Error('As duas senhas não são iguais.');
+    await api.updatePassword(pw); await api.markPasswordSet().catch(() => {});
+    const wasLink = !!S.mustSetPassword; S.mustSetPassword = false;
+    closeModal(); f.reset(); toast('Senha salva!'); if (wasLink) render();
+  },
   join: async fd => { const n = await api.joinClass(String(fd.get('code'))); toast('Acesso liberado: ' + n + '!'); confetti(); render(); },
   brand: async (fd, f) => {
     const s = { ...S.settings };
@@ -674,6 +722,10 @@ const FORM = {
     const saved = await api.saveClass(o);
     await api.setClassCourses(saved.id, fd.getAll('courses'));
     closeModal(); toast('Turma salva!'); go('admin', { tab: 'classes' });
+  },
+  createUser: async (fd, f) => {
+    const r = await api.createUser({ full_name: String(fd.get('full_name')).trim(), email: String(fd.get('email')).trim(), role: fd.get('role'), class_ids: fd.getAll('classes') });
+    toast('Usuário cadastrado!'); await ADMIN.students($('#acontent')); showAccessCode(r, String(fd.get('full_name')));
   },
   enroll: async fd => { await api.addEnrollmentByEmail(fd.get('class'), String(fd.get('email'))); toast('Aluno adicionado à turma!'); go('admin', { tab: 'students' }); },
   material: async (fd, f) => {
@@ -731,7 +783,14 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('contextmenu', e => { if (e.target.closest('.player')) e.preventDefault(); });
 document.addEventListener('dragstart', e => { if (e.target.closest('.player')) e.preventDefault(); });
-window.addEventListener('pw-recovery', () => modal('Criar nova senha', `<form data-f="newpw"><div class="field"><label for="np">Nova senha</label><input id="np" name="password" type="password" minlength="6" required></div><div class="modal-f"><button class="btn primary">Salvar senha</button></div></form>`));
+function askNewPassword(title) {
+  S.mustSetPassword = true;
+  modal(title, `<form data-f="newpw"><p class="muted">Crie a senha que você vai usar para entrar na ${esc(S.settings.platform_name || 'plataforma')}.</p>
+    <div class="field"><label for="np">Nova senha (mín. 8 caracteres)</label><input id="np" name="password" type="password" minlength="8" required autocomplete="new-password"></div>
+    <div class="field"><label for="np2">Repita a senha</label><input id="np2" name="password2" type="password" minlength="8" required autocomplete="new-password"></div>
+    <div class="modal-f"><button class="btn primary">Salvar senha</button></div></form>`);
+}
+window.addEventListener('pw-recovery', () => askNewPassword('Criar nova senha'));
 // pausa o vídeo quando o aluno sai da aba
 document.addEventListener('visibilitychange', () => { if (document.hidden) $$('.player video').forEach(v => v.pause()); });
 
@@ -740,6 +799,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) $$('.
   try { S.settings = await api.getSettings(); } catch (e) { console.error(e); }
   applyBrand();
   try { S.user = await api.session(); } catch (e) { console.error(e); }
-  render();
+  await render();
+  if (S.user && ['invite', 'recovery', 'signup', 'magiclink'].includes(api.linkType)) askNewPassword(api.linkType === 'recovery' ? 'Criar nova senha' : 'Bem-vindo(a)! Crie sua senha');
 })();
 }
