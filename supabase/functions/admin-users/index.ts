@@ -5,7 +5,7 @@
 //   create        (admin)    cria usuário (aluno ou admin), matricula nas turmas e envia o convite por e-mail
 //                            (link "Criar minha senha"). Se o e-mail não puder ser enviado (sem SMTP próprio),
 //                            devolve um código de primeiro acesso para o admin mandar por WhatsApp.
-//   new_code      (admin)    gera um novo código de acesso (serve também para "esqueci minha senha")
+//   new_code      (admin)    gera um novo código de acesso e reenvia o e-mail com link + código
 //   delete        (admin)    exclui o usuário
 //   bootstrap     (único)    cria o PRIMEIRO administrador; só funciona enquanto não houver nenhum admin
 //
@@ -42,26 +42,31 @@ Deno.serve(async (req) => {
     const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
     const body = await req.json().catch(() => ({}));
 
-    async function issueCode(userId: string) {
-      const code = newCode();
-      const expires = new Date(Date.now() + CODE_DAYS * 864e5).toISOString();
-      const { error } = await admin.from('account_setup').upsert({ user_id: userId, code_hash: await sha256(userId + ':' + code), expires_at: expires, attempts: 0 });
+    // código de primeiro acesso: gerado antes do e-mail para ir dentro dele ({{ .Data.access_code }} no modelo)
+    const fresh = () => {
+      const expires = new Date(Date.now() + CODE_DAYS * 864e5);
+      return { code: newCode(), expires_at: expires.toISOString(), expires_br: expires.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) };
+    };
+    const codeMeta = (c: { code: string; expires_br: string }) => ({ access_code: c.code, access_code_expires: c.expires_br });
+    async function saveCode(userId: string, c: { code: string; expires_at: string }) {
+      const { error } = await admin.from('account_setup').upsert({ user_id: userId, code_hash: await sha256(userId + ':' + c.code), expires_at: c.expires_at, attempts: 0 });
       if (error) throw new Error(error.message);
-      return { code, expires_at: expires };
+      return { code: c.code, expires_at: c.expires_at };
     }
 
     async function createUser(email: string, full_name: string, role: string, classIds: string[], sendEmail = true) {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('E-mail inválido.');
       const dup = (m: string) => /already|registered|exists/i.test(m);
       let id = '', emailed = false, emailError = '';
+      const c = fresh();
       if (sendEmail) {
-        // convite por e-mail: a pessoa clica no link e cria a senha
-        const inv = await admin.auth.admin.inviteUserByEmail(email, { data: { full_name }, redirectTo: SITE_URL });
+        // convite por e-mail: leva o link "Criar minha senha" e também o código de primeiro acesso
+        const inv = await admin.auth.admin.inviteUserByEmail(email, { data: { full_name, ...codeMeta(c) }, redirectTo: SITE_URL });
         if (inv.error) { if (dup(inv.error.message)) throw new Error('Já existe um usuário com esse e-mail.'); emailError = inv.error.message; }
         else { id = inv.data.user!.id; emailed = true; }
       }
       if (!id) {
-        const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name } });
+        const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name, ...codeMeta(c) } });
         if (error) throw new Error(dup(error.message) ? 'Já existe um usuário com esse e-mail.' : error.message);
         id = data.user!.id;
       }
@@ -72,7 +77,7 @@ Deno.serve(async (req) => {
         if (ee) throw new Error(ee.message);
       }
       // o código é sempre gerado: serve de reserva se o e-mail não chegar
-      return { id, email, emailed, email_error: emailError, ...(await issueCode(id)) };
+      return { id, email, emailed, email_error: emailError, ...(await saveCode(id, c)) };
     }
 
     // ---------- público: primeiro acesso ----------
@@ -89,7 +94,7 @@ Deno.serve(async (req) => {
         await admin.from('account_setup').update({ attempts: s.attempts + 1 }).eq('user_id', p.id);
         return fail();
       }
-      const { error } = await admin.auth.admin.updateUserById(p.id, { password, email_confirm: true });
+      const { error } = await admin.auth.admin.updateUserById(p.id, { password, email_confirm: true, user_metadata: { access_code: null, access_code_expires: null } });
       if (error) return json({ error: error.message }, 400);
       await admin.from('account_setup').delete().eq('user_id', p.id);
       await admin.from('profiles').update({ password_set: true }).eq('id', p.id);
@@ -120,14 +125,23 @@ Deno.serve(async (req) => {
       const id = String(body.user_id || '');
       const { data: p } = await admin.from('profiles').select('id, email, password_set').eq('id', id).maybeSingle();
       if (!p) return json({ error: 'Usuário não encontrado.' }, 404);
-      // tenta reenviar por e-mail (convite ou "redefinir senha"); o código fica de reserva
+      // grava o código novo (o e-mail mostra o código guardado nos dados da conta), depois reenvia por e-mail:
+      // convite se a pessoa ainda não confirmou a conta; senão, o e-mail de "criar nova senha"
+      const c = fresh();
+      const saved = await saveCode(id, c);
+      const { error: me2 } = await admin.auth.admin.updateUserById(id, { user_metadata: codeMeta(c) });
+      if (me2) throw new Error(me2.message);
       let emailed = false, emailError = '';
       const pub = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false } });
-      const r = p.password_set
-        ? await pub.auth.resetPasswordForEmail(p.email, { redirectTo: SITE_URL })
-        : await admin.auth.admin.inviteUserByEmail(p.email, { redirectTo: SITE_URL });
-      if (r.error) emailError = r.error.message; else emailed = true;
-      return json({ id, email: p.email, emailed, email_error: emailError, ...(await issueCode(id)) });
+      if (!p.password_set) {
+        const inv = await admin.auth.admin.inviteUserByEmail(p.email, { data: codeMeta(c), redirectTo: SITE_URL });
+        if (!inv.error) emailed = true; else emailError = inv.error.message;
+      }
+      if (!emailed) {
+        const r = await pub.auth.resetPasswordForEmail(p.email, { redirectTo: SITE_URL });
+        if (r.error) emailError = r.error.message; else { emailed = true; emailError = ''; }
+      }
+      return json({ id, email: p.email, emailed, email_error: emailError, ...saved });
     }
     if (body.action === 'delete') {
       const id = String(body.user_id || '');

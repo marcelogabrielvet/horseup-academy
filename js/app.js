@@ -491,7 +491,7 @@ function showAccessCode(r, name) {
   const txt = `Olá${name ? ' ' + first(name) : ''}! Seu acesso à ${S.settings.platform_name || 'plataforma'} está pronto.\n\n1) Acesse: ${link}\n2) Clique em "Primeiro acesso"\n3) Informe seu e-mail (${r.email}) e o código: ${r.code}\n4) Crie a sua senha\n\nO código vale até ${fmtDate(r.expires_at)}.`;
   CUR.lastInvite = txt;
   const head = r.emailed
-    ? `<p><b>E-mail enviado</b> para <b>${esc(r.email)}</b> com o link para criar a senha. Peça para a pessoa olhar também a caixa de spam.</p><p class="muted small">Se o e-mail não chegar, envie o código abaixo por WhatsApp: ele vale até ${esc(fmtDate(r.expires_at))}.</p>`
+    ? `<p><b>E-mail enviado</b> para <b>${esc(r.email)}</b> com o link para criar a senha <b>e o código de primeiro acesso</b>. Peça para a pessoa olhar também a caixa de spam.</p><p class="muted small">Se o e-mail não chegar, envie a mensagem abaixo por WhatsApp. O código vale até ${esc(fmtDate(r.expires_at))}.</p>`
     : `<p>Envie este código para <b>${esc(r.email)}</b>. Ele vale até <b>${esc(fmtDate(r.expires_at))}</b> e só pode ser usado uma vez.</p>${api.mode === 'supabase' ? '<p class="hint">O envio automático por e-mail ainda não está ativo (falta configurar o Gmail no Supabase). Por enquanto, mande o código.</p>' : ''}`;
   modal(r.emailed ? 'Convite enviado' : 'Código de primeiro acesso', `${head}
     <p style="text-align:center;margin:18px 0"><span class="code" style="font-size:28px;padding:10px 18px">${esc(r.code)}</span></p>
