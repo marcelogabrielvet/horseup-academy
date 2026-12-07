@@ -104,7 +104,7 @@
       },
       async addEnrollmentByEmail(classId, email) {
         const p = ok(await sb.from('profiles').select('id').ilike('email', email.trim()).maybeSingle());
-        if (!p) throw new Error('Nenhuma conta com esse e-mail. Peça ao aluno para criar a conta (pode usar o código da turma no cadastro).');
+        if (!p) throw new Error('Nenhuma conta com esse e-mail. Cadastre a pessoa primeiro em "+ Cadastrar usuário".');
         ok(await sb.from('enrollments').upsert({ class_id: classId, user_id: p.id }, { onConflict: 'class_id,user_id', ignoreDuplicates: true }));
       },
       async removeEnrollment(classId, userId) { ok(await sb.from('enrollments').delete().eq('class_id', classId).eq('user_id', userId)); },
@@ -137,6 +137,21 @@
       async listComments(lesson_id) { return ok(await sb.from('lesson_comments').select('*').eq('lesson_id', lesson_id).order('created_at', { ascending: false })); },
       async addComment(lesson_id, body) { if (!me) await loadMe(); return ok(await sb.from('lesson_comments').insert({ lesson_id, body, user_id: me.id }).select().single()); },
       async deleteComment(id) { ok(await sb.from('lesson_comments').delete().eq('id', id)); },
+      // dúvidas privadas (aluno → administração)
+      async listQuestions(o = {}) {
+        if (!me) await loadMe();
+        let q = sb.from('lesson_questions').select('*').order('created_at', { ascending: false }).limit(300);
+        if (o.lesson_id) q = q.eq('lesson_id', o.lesson_id);
+        if (o.mine) q = q.eq('user_id', me.id);
+        return ok(await q);
+      },
+      async askQuestion(lesson_id, body) { if (!me) await loadMe(); return ok(await sb.from('lesson_questions').insert({ lesson_id, body, user_id: me.id }).select().single()); },
+      async answerQuestion(id, answer) { return ok(await sb.from('lesson_questions').update({ answer, admin_read: true }).eq('id', id).select().single()); },
+      async markQuestion(id, admin_read) { ok(await sb.from('lesson_questions').update({ admin_read }).eq('id', id)); },
+      async deleteQuestion(id) { ok(await sb.from('lesson_questions').delete().eq('id', id)); },
+      async countNewQuestions() { const { count, error } = await sb.from('lesson_questions').select('id', { count: 'exact', head: true }).eq('admin_read', false); return error ? 0 : count || 0; },
+      async countMyNewAnswers() { if (!me) await loadMe(); const { count, error } = await sb.from('lesson_questions').select('id', { count: 'exact', head: true }).eq('user_id', me.id).eq('student_read', false); return error ? 0 : count || 0; },
+      async markAnswersSeen() { await sb.rpc('mark_my_answers_seen'); },
       async updateMyName(name) { ok(await sb.rpc('update_my_name', { p_name: name })); if (me) me.full_name = name; },
 
       // ---- vídeos: Cloudflare R2 (via função "r2") ou Supabase Storage
@@ -265,6 +280,10 @@
       comments: [{ id: 'cm1', lesson_id: 'l3', user_id: 'u-ana', author_name: 'Ana Ribeiro', body: 'Aula excelente! A parte das pranchas ajudou muito.', created_at: ts() }],
       blobs: {},
     };
+    D.questions = [
+      { id: 'q1', lesson_id: 'l4', user_id: 'u-ana', author_name: 'Ana Ribeiro', author_email: 'ana@exemplo.com', lesson_title: 'Articulações e ligamentos', course_id: 'k1', course_title: 'Anatomia Equina Essencial', body: 'Fiquei com dúvida na diferença entre o ligamento suspensor e o ligamento sesamoideo distal. Na prática, como eu diferencio no ultrassom?', answer: null, answered_at: null, admin_read: false, student_read: true, created_at: ts() },
+      { id: 'q2', lesson_id: 'l3', user_id: 'u-aluno', author_name: 'Aluno Demo', author_email: 'aluno@demo.com', lesson_title: 'Ossos do membro torácico', course_id: 'k1', course_title: 'Anatomia Equina Essencial', body: 'Não consegui abrir a prancha pelo celular, aparece em branco.', answer: 'Oi! Atualizamos o arquivo, agora abre no celular também. Se continuar, me avise por aqui.', answered_at: ts(), admin_read: true, student_read: false, created_at: ts() },
+    ];
     let me = null;
     const wait = (v) => new Promise(r => setTimeout(() => r(v), 60));
     const isAdmin = () => me && me.role === 'admin';
@@ -346,7 +365,7 @@
       async listStudents() { return wait(D.users.map(u => ({ ...pub(u), classIds: D.enrollments.filter(e => e.user_id === u.id).map(e => e.class_id) }))); },
       async addEnrollmentByEmail(classId, email) {
         const u = D.users.find(x => x.email.toLowerCase() === email.trim().toLowerCase());
-        if (!u) throw new Error('Nenhuma conta com esse e-mail. Peça ao aluno para criar a conta (pode usar o código da turma no cadastro).');
+        if (!u) throw new Error('Nenhuma conta com esse e-mail. Cadastre a pessoa primeiro em "+ Cadastrar usuário".');
         if (!D.enrollments.some(e => e.class_id === classId && e.user_id === u.id)) D.enrollments.push({ class_id: classId, user_id: u.id });
       },
       async removeEnrollment(classId, userId) { D.enrollments = D.enrollments.filter(e => !(e.class_id === classId && e.user_id === userId)); },
@@ -374,6 +393,22 @@
       async listComments(lesson_id) { return wait(D.comments.filter(c => c.lesson_id === lesson_id).sort((a, b) => b.created_at.localeCompare(a.created_at))); },
       async addComment(lesson_id, body) { const c = { id: uid(), lesson_id, user_id: me.id, author_name: me.full_name || me.email.split('@')[0], body, created_at: new Date().toISOString() }; D.comments.push(c); return wait(c); },
       async deleteComment(id) { D.comments = D.comments.filter(c => c.id !== id); },
+      async listQuestions(o = {}) {
+        let r = isAdmin() && !o.mine ? D.questions : D.questions.filter(q => q.user_id === me.id);
+        if (o.lesson_id) r = r.filter(q => q.lesson_id === o.lesson_id);
+        return wait(r.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).map(q => ({ ...q })));
+      },
+      async askQuestion(lesson_id, body) {
+        const l = D.lessons.find(x => x.id === lesson_id), m = D.modules.find(x => x.id === l?.module_id), c = D.courses.find(x => x.id === m?.course_id);
+        const q = { id: uid(), lesson_id, user_id: me.id, author_name: me.full_name || me.email.split('@')[0], author_email: me.email, lesson_title: l?.title || '', course_id: c?.id, course_title: c?.title || '', body, answer: null, answered_at: null, admin_read: false, student_read: true, created_at: new Date().toISOString() };
+        D.questions.push(q); return wait({ ...q });
+      },
+      async answerQuestion(id, answer) { const q = D.questions.find(x => x.id === id); Object.assign(q, { answer, answered_at: answer ? new Date().toISOString() : null, admin_read: true, student_read: !answer }); return wait({ ...q }); },
+      async markQuestion(id, read) { D.questions.find(x => x.id === id).admin_read = read; },
+      async deleteQuestion(id) { D.questions = D.questions.filter(x => x.id !== id); },
+      async countNewQuestions() { return D.questions.filter(q => !q.admin_read).length; },
+      async countMyNewAnswers() { return me ? D.questions.filter(q => q.user_id === me.id && !q.student_read).length : 0; },
+      async markAnswersSeen() { D.questions.forEach(q => { if (q.user_id === me.id) q.student_read = true; }); },
       async updateMyName(name) { me.full_name = name; },
       async videoUrl(lesson) { return D.blobs['videos/' + lesson.video_path] || null; },
       async uploadVideo(courseId, file, onProgress) { return this.upload('videos', `${courseId}/${uid()}.mp4`, file, onProgress); },

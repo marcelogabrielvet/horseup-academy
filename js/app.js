@@ -100,6 +100,7 @@ const IC = {
   back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', chev: '<path d="M6 9l6 6 6-6"/>',
   clip: '<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>',
   down: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 13.5h4.5"/>',
   play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 };
 const ico = (n, s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
@@ -118,11 +119,23 @@ async function render() {
     <button class="avatar" data-a="go" data-v="account" aria-label="Minha conta">${esc(initials(S.user))}</button></div></header>
   <main class="wrap" id="view"><div class="loading">Carregando…</div></main>
   <footer class="foot"><div class="wrap row"><span>© ${new Date().getFullYear()} ${esc(S.settings.platform_name || '')} · Todos os direitos reservados</span><span class="spacer"></span>${S.settings.support_contact ? `<span>Suporte: ${esc(S.settings.support_contact)}</span>` : ''}</div></footer>
-  <nav class="dock" aria-label="Menu principal">${dock.map(([v, l, i]) => `<button class="${on === v ? 'on' : ''}" data-a="go" data-v="${v}" ${on === v ? 'aria-current="page"' : ''}>${ico(i)}<span>${l}</span></button>`).join('')}</nav>`;
+  <nav class="dock" aria-label="Menu principal">${dock.map(([v, l, i]) => `<button class="${on === v ? 'on' : ''}" data-a="go" data-v="${v}" data-dock="${v}" ${on === v ? 'aria-current="page"' : ''}>${ico(i)}<span>${l}</span></button>`).join('')}</nav>`;
+  refreshBadges();
   const band = $('.demo-band');
   document.documentElement.style.setProperty('--band-h', band ? band.offsetHeight + 'px' : '0px');
   const v = $('#view');
   try { await VIEWS[S.view](v, S.p); } catch (e) { console.error(e); v.innerHTML = `<div class="empty" style="margin-top:32px"><h2>Ops!</h2><p>${esc(e.message)}</p><button class="btn primary" data-a="go" data-v="home">Voltar ao início</button></div>`; }
+}
+
+// avisos: dúvidas novas (admin) e respostas novas (aluno)
+async function refreshBadges() {
+  try {
+    const [adm, mine] = await Promise.all([isAdmin() ? api.countNewQuestions() : 0, api.countMyNewAnswers()]);
+    S.newQ = adm; S.newA = mine;
+    const put = (v, n, label) => { const b = document.querySelector(`[data-dock="${v}"]`); if (!b) return; b.querySelector('.dot')?.remove(); if (n) b.insertAdjacentHTML('beforeend', `<span class="dot" aria-label="${n} ${label}">${n > 9 ? '9+' : n}</span>`); };
+    put('admin', adm, 'dúvidas novas'); put('account', mine, 'respostas novas');
+    const t = document.querySelector('[data-tab="inbox"] .count'); if (t) t.textContent = adm || '';
+  } catch (_) {}
 }
 
 // ---------------------------------------------------------------- login
@@ -207,6 +220,7 @@ VIEWS.home = async (v) => {
     const ids = m.lessons.map(l => l.id), nextL = m.lessons.find(l => !prog.has(l.id)) || m.lessons[0];
     return tile(cover(t), m.title, pct(ids, prog), { 'data-a': 'go', 'data-v': 'lesson', 'data-id': t.id, 'data-l': nextL.id }, { sub: m.lessons.length + (m.lessons.length > 1 ? ' aulas' : ' aula') });
   });
+  const newA = await api.countMyNewAnswers().catch(() => 0);
   v.innerHTML = `
     <section class="feature ${img ? 'has-img' : ''}" ${img ? `style="--img:url('${esc(img)}')"` : ''}><div class="wrap"><div class="feature-in">
       <span class="eyebrow">Curso em destaque</span><h1>${esc(feat.title)}</h1>
@@ -215,6 +229,7 @@ VIEWS.home = async (v) => {
       <div class="prow"><span class="pbar"><i style="width:${fp}%"></i></span><span>${fp}%</span></div>
       ${pos ? `<button class="btn primary lg" data-a="go" data-v="lesson" data-id="${esc(feat.id)}" data-l="${esc(pos.l.id)}">${ico('play', 16)} ${lastBy[feat.id] || fp ? 'Continuar aula' : 'Começar curso'}</button>` : ''}
     </div></div></section>
+    ${newA ? `<button class="notice" data-a="go" data-v="account" data-h="duvidas">${ico('chat', 20)}<span><b>A equipe respondeu ${newA > 1 ? newA + ' dúvidas suas' : 'sua dúvida'}!</b> Toque para ler.</span>${ico('next', 18)}</button>` : ''}
     <div class="xp"><span>Seu nível: <span class="lvl">${esc(LEVELS[li][1])}</span></span><span class="muted">${done} aula${done === 1 ? '' : 's'} concluída${done === 1 ? '' : 's'}</span><span class="pbar"><i style="width:${lvlPct}%"></i></span><span class="muted">${nx ? `faltam ${nx[0] - done} para ${esc(nx[1])}` : 'nível máximo!'}</span></div>
     ${going.length ? rail('Continuar assistindo', going.map(x => tile(cover(x.c), x.w.m.title, pct(x.c.lessonIds, prog), { 'data-a': 'go', 'data-v': 'lesson', 'data-id': x.c.id, 'data-l': x.w.l.id }, { sub: x.c.title }))) : ''}
     ${trees.map(t => { const items = modItems(t); return items.length ? rail(t.title, items) : ''; }).join('')}`;
@@ -241,7 +256,7 @@ function embedSrc(u) {
 }
 const autoplayOn = () => { try { return localStorage.getItem('autoplay') !== '0'; } catch (_) { return true; } };
 VIEWS.lesson = async (v, { id, l }) => {
-  const [c, prog, comments] = await Promise.all([api.getCourseTree(id), api.myProgress(), api.listComments(l)]);
+  const [c, prog, qs] = await Promise.all([api.getCourseTree(id), api.myProgress(), api.listQuestions({ lesson_id: l, mine: true })]);
   S.progress = prog;
   const all = c.modules.flatMap(m => m.lessons), i = all.findIndex(x => x.id === l), les = all[i];
   if (!les) throw new Error('Aula não encontrada.');
@@ -269,11 +284,12 @@ VIEWS.lesson = async (v, { id, l }) => {
       </div>
       <h2 class="lesson-title">${esc(les.title)}</h2>${les.description ? `<p class="desc">${esc(les.description)}</p>` : ''}
       ${(les.lesson_files || []).length ? `<section class="extras"><div class="tabline"><span>Material complementar</span></div><div class="extras-list">${les.lesson_files.map(x => `<button class="extra" data-a="openFile" data-b="lesson-files" data-path="${esc(x.file_path)}"><span class="ext sm" style="background:${EXT_COLOR[ext(x.file_name)] || 'var(--accent)'}">${esc(ext(x.file_name))}</span><span class="grow"><b>${esc(x.title)}</b><small class="muted">${esc(fmtSize(x.size_bytes))}</small></span><span class="dl">${ico('down', 18)}</span></button>`).join('')}</div></section>` : ''}
-      <section><div class="tabline"><span>Comentários</span></div>
-        <form class="cform" data-f="comment"><input type="hidden" name="lesson" value="${esc(les.id)}"><span class="avatar sm">${esc(initials(S.user))}</span>
-          <div class="cinput"><input name="body" type="text" placeholder="Escreva um comentário" required maxlength="2000" aria-label="Escreva um comentário"><button class="btn primary sm">Comentar</button></div></form>
-        ${comments.length ? comments.map(k => `<div class="cmt"><span class="avatar sm">${esc((k.author_name || '?').slice(0, 1).toUpperCase())}</span><div class="grow"><b>${esc(k.author_name || 'Aluno')}</b> <span class="muted small">${esc(fmtDate(k.created_at))}</span>
-          ${k.user_id === S.user.id || isAdmin() ? `<button class="del" data-a="delComment" data-id="${esc(k.id)}">Excluir</button>` : ''}<p>${esc(k.body)}</p></div></div>`).join('') : '<p class="muted small">Ainda não há comentários nesta aula.</p>'}
+      <section class="ask"><div class="tabline"><span>Dúvidas e comentários</span></div>
+        <form class="ask-form" data-f="ask"><input type="hidden" name="lesson" value="${esc(les.id)}">
+          <label for="askb" class="ask-lock">${ico('chat', 18)} <span>Ficou com alguma dúvida ou dificuldade nesta aula? Escreva aqui. <b>Só a equipe ${esc(S.settings.platform_name || '')} vê</b> e a resposta aparece para você nesta mesma aula.</span></label>
+          <textarea id="askb" name="body" required maxlength="4000" placeholder="Escreva sua dúvida, dificuldade ou comentário…"></textarea>
+          <div class="row"><span class="spacer"></span><button class="btn primary">Enviar para a equipe</button></div></form>
+        ${qs.length ? `<h4 class="muted small" style="margin:18px 0 4px">Suas mensagens nesta aula</h4>${qs.map(qCard).join('')}` : ''}
       </section></div>
     <aside class="mod-box"><div class="mod-head"><span>Módulos</span><span class="muted small">${pct(c.lessonIds, prog)}% concluído</span></div>
       <div class="search">${ico('search', 16)}<input type="search" placeholder="Buscar neste curso" data-filtermods aria-label="Buscar neste curso"></div>
@@ -282,7 +298,10 @@ VIEWS.lesson = async (v, { id, l }) => {
         ${m.lessons.map(x => lid(x, x.id === les.id ? 'on' : '')).join('')}</details>`).join('')}
     </aside></div>`;
   startWm(); hookVideo(les, next, c.id);
+  if (qs.some(q => !q.student_read)) api.markAnswersSeen().then(refreshBadges).catch(() => {});
 };
+const qCard = q => `<div class="qa"><div class="qa-q"><span class="avatar sm">${esc(initials(S.user))}</span><div class="grow"><b>Você</b> <span class="muted small">${esc(fmtDate(q.created_at))}</span>${q.lesson_title && !S.p.l ? ` <span class="muted small">· ${esc(q.lesson_title)}</span>` : ''}<p>${esc(q.body)}</p></div></div>
+  ${q.answer ? `<div class="qa-a ${q.student_read ? '' : 'new'}"><span class="avatar sm brandav">${esc((S.settings.platform_name || 'E').slice(0, 1))}</span><div class="grow"><b>Equipe ${esc(S.settings.platform_name || '')}</b> <span class="muted small">${esc(fmtDate(q.answered_at))}</span>${q.student_read ? '' : ' <span class="badge ok">Nova resposta</span>'}<p>${esc(q.answer)}</p></div></div>` : '<div class="qa-wait"><span class="badge warn">Aguardando resposta</span></div>'}</div>`;
 function hookVideo(les, next, courseId) {
   const vid = $('#player video'); if (!vid) return;
   const key = 'vt:' + les.id; let lastSave = 0;
@@ -303,15 +322,18 @@ function stopWm() { if (wmTimer) clearInterval(wmTimer); wmTimer = null; }
 
 // ---------------------------------------------------------------- CONTA
 VIEWS.account = async (v) => {
-  const classes = await api.myClasses();
+  const [classes, qs] = await Promise.all([api.myClasses(), api.listQuestions({ mine: true })]);
   const u = S.user;
   v.innerHTML = `<div class="page-h"><h1>Minha conta</h1></div><div class="acct">
     <div class="card"><div class="row"><span class="avatar xl">${esc(initials(u))}</span><div><h3 style="margin:0">${esc(u.full_name || 'Sem nome')}</h3><div class="muted small">${esc(u.email)}</div><span class="badge ${isAdmin() ? 'ok' : ''}">${isAdmin() ? 'Administrador(a)' : 'Aluno(a)'}</span></div></div>
       <form data-f="myname" style="margin-top:18px"><input name="name" type="text" value="${esc(u.full_name)}" placeholder="Seu nome completo" required aria-label="Seu nome"><button class="btn">Salvar nome</button></form></div>
     <div class="card"><h3>Minhas turmas</h3><div class="chips" style="margin-top:4px">${classes.map(c => `<span class="chip static">${esc(c.name)}</span>`).join('') || '<span class="muted small">Nenhuma turma ainda.</span>'}</div>
 </div>
+    <div class="card" id="duvidas"><h3>Minhas dúvidas</h3>${qs.length ? qs.map(q => `${qCard(q)}${q.lesson_id && q.course_id ? `<p class="small" style="margin:-4px 0 10px 44px"><a href="#" data-a="go" data-v="lesson" data-id="${esc(q.course_id)}" data-l="${esc(q.lesson_id)}">Abrir a aula ${esc(q.lesson_title)}</a></p>` : ''}`).join('') : '<p class="muted small">Você ainda não enviou dúvidas. Na tela de cada aula há um espaço para escrever para a equipe.</p>'}</div>
     <div class="card"><h3>Trocar senha</h3><form data-f="newpw"><input name="password" type="password" minlength="6" required placeholder="Nova senha (mín. 6 caracteres)" aria-label="Nova senha" autocomplete="new-password"><button class="btn">Atualizar senha</button></form></div>
     <div><button class="btn ghost" data-a="logout">Sair da conta</button></div></div>`;
+  if (S.p.h === 'duvidas') $('#duvidas')?.scrollIntoView({ block: 'start' });
+  if (qs.some(q => !q.student_read)) api.markAnswersSeen().then(refreshBadges).catch(() => {});
 };
 
 // ---------------------------------------------------------------- ÁREA DE MEMBROS
@@ -333,26 +355,48 @@ const fileCard = (m, admin) => `<div class="file"><span class="ext" style="backg
   <div class="row"><button class="btn primary sm" data-a="openFile" data-path="${esc(m.file_path)}" data-n="${esc(m.file_name)}">Abrir</button>${admin === true ? `<button class="btn danger sm" data-a="delMaterial" data-id="${esc(m.id)}" data-path="${esc(m.file_path)}">Excluir</button>` : ''}</div></div></div>`;
 
 // ---------------------------------------------------------------- PAINEL ADMIN
-const ATABS = [['overview', 'Visão geral'], ['brand', 'Identidade visual'], ['courses', 'Cursos e aulas'], ['classes', 'Turmas'], ['students', 'Usuários'], ['materials', 'Materiais']];
+const ATABS = [['overview', 'Visão geral'], ['inbox', 'Dúvidas dos alunos'], ['students', 'Usuários'], ['classes', 'Turmas'], ['courses', 'Cursos e aulas'], ['materials', 'Materiais da turma'], ['brand', 'Identidade visual']];
 VIEWS.admin = async (v, p) => {
   if (!isAdmin()) throw new Error('Acesso restrito à administração.');
   const tab = p.tab || 'overview';
-  v.innerHTML = `<div class="admin"><nav class="admin-nav">${ATABS.map(([t, l]) => `<button class="${tab === t ? 'on' : ''}" data-a="go" data-v="admin" data-tab="${t}">${l}</button>`).join('')}</nav><section id="acontent"><div class="loading">Carregando…</div></section></div>`;
+  v.innerHTML = `<div class="admin"><nav class="admin-nav">${ATABS.map(([t, l]) => `<button class="${tab === t ? 'on' : ''}" data-a="go" data-v="admin" data-tab="${t}">${l}${t === 'inbox' ? `<span class="count">${S.newQ || ''}</span>` : ''}</button>`).join('')}</nav><section id="acontent"><div class="loading">Carregando…</div></section></div>`;
   await ADMIN[tab]($('#acontent'), p);
 };
 const ADMIN = {};
 ADMIN.overview = async (el) => {
-  const [courses, classes, students] = await Promise.all([api.listCourses(), api.listClasses(), api.listStudents()]);
+  const [courses, classes, students, newQ] = await Promise.all([api.listCourses(), api.listClasses(), api.listStudents(), api.countNewQuestions()]);
   const nLessons = courses.reduce((a, c) => a + c.lessonIds.length, 0), nStud = students.filter(s => s.role !== 'admin').length;
   el.innerHTML = `<h1>Painel da escola</h1><p class="muted">Tudo o que seus alunos veem é configurado aqui.</p>
+    ${newQ ? `<button class="notice" data-a="go" data-v="admin" data-tab="inbox">${ico('chat', 20)}<span><b>${newQ} dúvida${newQ > 1 ? 's' : ''} nova${newQ > 1 ? 's' : ''} de alunos</b> esperando resposta.</span>${ico('next', 18)}</button>` : ''}
     <div class="kpis"><div class="kpi"><b>${courses.length}</b>cursos</div><div class="kpi"><b>${nLessons}</b>aulas</div><div class="kpi"><b>${classes.length}</b>turmas</div><div class="kpi"><b>${nStud}</b>alunos</div></div>
-    <div class="card"><h3>Primeiros passos</h3><ol class="steps">
-      <li><span style="flex:1">Coloque sua logomarca, cores e banner</span><button class="btn sm" data-a="go" data-v="admin" data-tab="brand">Abrir</button></li>
-      <li><span style="flex:1">Crie um curso, seus módulos e envie os vídeos</span><button class="btn sm" data-a="go" data-v="admin" data-tab="courses">Abrir</button></li>
-      <li><span style="flex:1">Crie uma turma e escolha quais cursos ela libera</span><button class="btn sm" data-a="go" data-v="admin" data-tab="classes">Abrir</button></li>
-      <li><span style="flex:1">Envie aos alunos o link da plataforma + o código da turma</span><button class="btn sm" data-a="go" data-v="admin" data-tab="classes">Ver códigos</button></li>
+    <div class="card"><h3>Ordem recomendada para começar</h3><ol class="steps">
+      <li><span style="flex:1">Crie um curso, seus módulos e as aulas (vídeo + material complementar)</span><button class="btn sm" data-a="go" data-v="admin" data-tab="courses">Abrir</button></li>
+      <li><span style="flex:1">Crie uma turma e marque quais cursos ela libera</span><button class="btn sm" data-a="go" data-v="admin" data-tab="classes">Abrir</button></li>
+      <li><span style="flex:1">Cadastre os alunos e coloque cada um na turma: eles recebem o e-mail para criar a senha</span><button class="btn sm" data-a="go" data-v="admin" data-tab="students">Abrir</button></li>
       <li><span style="flex:1">Publique os arquivos exclusivos de cada turma</span><button class="btn sm" data-a="go" data-v="admin" data-tab="materials">Abrir</button></li>
+      <li><span style="flex:1">Responda as dúvidas que os alunos mandam pelas aulas</span><button class="btn sm" data-a="go" data-v="admin" data-tab="inbox">Abrir</button></li>
     </ol></div>`;
+};
+
+// --- Dúvidas dos alunos (caixa de entrada privada)
+ADMIN.inbox = async (el, p) => {
+  const all = await api.listQuestions();
+  const f = p.f || 'new';
+  const F = { new: ['Novas', q => !q.admin_read], open: ['Sem resposta', q => !q.answer], done: ['Respondidas', q => !!q.answer], all: ['Todas', () => true] };
+  const list = all.filter(F[f][1]);
+  el.innerHTML = `<h1>Dúvidas dos alunos</h1><p class="muted">Mensagens que os alunos escrevem na tela das aulas. <b>Só administradores veem.</b> Sua resposta aparece para o aluno na própria aula e em "Conta → Minhas dúvidas".</p>
+    <div class="chips">${Object.entries(F).map(([k, [l, fn]]) => `<button class="chip ${k === f ? 'on' : ''}" data-a="go" data-v="admin" data-tab="inbox" data-f="${k}">${l} <span class="muted">${all.filter(fn).length}</span></button>`).join('')}</div>
+    ${list.length ? list.map(q => `<article class="msg ${q.admin_read ? '' : 'unread'}">
+      <header><span class="avatar sm">${esc((q.author_name || '?').slice(0, 1).toUpperCase())}</span><div class="grow"><b>${esc(q.author_name || 'Aluno')}</b> <span class="muted small">${esc(q.author_email)}</span>
+        <div class="small muted">${esc(new Date(q.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))} · ${q.lesson_id && q.course_id ? `<a href="#" data-a="go" data-v="lesson" data-id="${esc(q.course_id)}" data-l="${esc(q.lesson_id)}">${esc(q.course_title)} › ${esc(q.lesson_title)}</a>` : esc((q.course_title ? q.course_title + ' › ' : '') + (q.lesson_title || 'aula excluída'))}</div></div>
+        ${q.admin_read ? '' : '<span class="badge warn">Nova</span>'}${q.answer ? '<span class="badge ok">Respondida</span>' : ''}</header>
+      <p class="msg-body">${esc(q.body)}</p>
+      <form data-f="answer"><input type="hidden" name="id" value="${esc(q.id)}"><label class="small muted" for="ans-${esc(q.id)}">${q.answer ? 'Sua resposta (pode editar)' : 'Responder ao aluno'}</label>
+        <textarea id="ans-${esc(q.id)}" name="answer" maxlength="4000" required placeholder="Escreva a resposta…">${esc(q.answer || '')}</textarea>
+        <div class="row"><button class="btn primary sm">${q.answer ? 'Atualizar resposta' : 'Enviar resposta'}</button>
+          <button type="button" class="btn sm" data-a="markQ" data-id="${esc(q.id)}" data-r="${q.admin_read ? '0' : '1'}">${q.admin_read ? 'Marcar como nova' : 'Marcar como lida'}</button>
+          <span class="spacer"></span><button type="button" class="btn danger sm" data-a="delQ" data-id="${esc(q.id)}">Excluir</button></div></form>
+    </article>`).join('') : `<div class="empty"><div class="big">${ico('chat')}</div><p class="muted">${f === 'new' ? 'Nenhuma dúvida nova. Tudo em dia!' : 'Nada por aqui.'}</p></div>`}`;
 };
 
 // --- Identidade visual
@@ -414,11 +458,10 @@ ADMIN.classes = async (el) => {
   const [classes, courses] = await Promise.all([api.listClasses(), api.listCourses()]);
   CUR.classes = classes; CUR.courses = courses;
   el.innerHTML = `<div class="row" style="margin-bottom:6px"><h1 style="margin:0">Turmas</h1><span class="spacer"></span><button class="btn primary" data-a="classForm">+ Nova turma</button></div>
-    <p class="muted">Cada turma libera os cursos que você escolher e tem seus próprios materiais. O aluno entra com o código.</p>
+    <p class="muted">Cada turma libera os cursos que você marcar e tem seus próprios materiais. Para colocar alunos numa turma, use <b>Usuários</b>.</p>
     ${classes.length ? classes.map(c => `<div class="list-item"><div class="grow"><b>${esc(c.name)}</b><div class="small muted">${esc(c.description)}</div>
         <div class="row small" style="margin-top:6px">${c.courseIds.map(id => courses.find(k => k.id === id)).filter(Boolean).map(k => `<span class="chip static">${esc(k.title)}</span>`).join('') || '<span class="muted">Nenhum curso vinculado</span>'}</div></div>
-      <div><div class="small muted">Código</div><span class="code">${esc(c.access_code)}</span></div><span class="badge">${c.studentIds.length} alunos</span>
-      <button class="btn sm" data-a="copyCode" data-code="${esc(c.access_code)}">Copiar convite</button><button class="btn sm" data-a="classForm" data-id="${esc(c.id)}">Editar</button><button class="btn danger sm" data-a="delClass" data-id="${esc(c.id)}">Excluir</button></div>`).join('')
+      <span class="badge">${c.studentIds.length} aluno${c.studentIds.length === 1 ? '' : 's'}</span><button class="btn sm" data-a="classForm" data-id="${esc(c.id)}">Editar</button><button class="btn danger sm" data-a="delClass" data-id="${esc(c.id)}">Excluir</button></div>`).join('')
       : '<div class="empty"><p>Crie a primeira turma.</p></div>'}`;
 };
 
@@ -517,8 +560,7 @@ function classFormHTML(c = {}, courses) {
   return `<form data-f="class"><input type="hidden" name="id" value="${esc(c.id || '')}">
     <div class="field"><label for="kn">Nome da turma</label><input id="kn" name="name" type="text" required value="${esc(c.name)}" placeholder="Ex.: Turma Janeiro 2027"></div>
     <div class="field"><label for="kd">Descrição</label><input id="kd" name="description" type="text" value="${esc(c.description)}"></div>
-    <div class="field"><label for="kc">Código de acesso</label><div class="row"><input id="kc" name="access_code" type="text" required value="${esc(c.access_code || genCode())}" style="flex:1;text-transform:uppercase"><button type="button" class="btn sm" data-a="regen">Gerar outro</button></div>
-      <div class="hint">O aluno digita este código para entrar na turma. Troque o código para impedir novas entradas (quem já entrou continua).</div></div>
+    <input type="hidden" name="access_code" value="${esc(c.access_code || genCode() + genCode())}">
     <div class="field"><label>Cursos liberados para esta turma</label>${courses.map(k => `<label class="check"><input type="checkbox" name="courses" value="${esc(k.id)}" ${(c.courseIds || []).includes(k.id) ? 'checked' : ''}> ${esc(k.title)}</label>`).join('') || '<p class="muted small">Crie cursos primeiro.</p>'}</div>
     <div class="modal-f"><button type="button" class="btn ghost" data-a="closeModal">Cancelar</button><button class="btn primary">Salvar turma</button></div></form>`;
 }
@@ -553,7 +595,7 @@ const ACT = {
     };
     draw(); $('#q')?.addEventListener('input', draw);
   },
-  go: d => go(d.v, { id: d.id, l: d.l, tab: d.tab, course: d.course, classId: d.c }),
+  go: d => go(d.v, { id: d.id, l: d.l, tab: d.tab, course: d.course, classId: d.c, h: d.h, f: d.f }),
   closeModal, askYes: () => { const r = askResolve; askResolve = null; closeModal(); r && r(true); },
   logout: async () => { await api.signOut(); S.user = null; loginTab = 'in'; render(); },
   loginTab: d => { loginTab = d.t; render(); },
@@ -580,6 +622,8 @@ const ACT = {
       const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove();
     } catch (e) { fail(e); }
   },
+  markQ: async d => { await api.markQuestion(d.id, d.r === '1'); await refreshBadges(); go('admin', { ...S.p }); },
+  delQ: async d => { if (!await ask('Excluir esta mensagem? O aluno também deixa de ver a dúvida e a resposta.')) return; await api.deleteQuestion(d.id); toast('Mensagem excluída.'); await refreshBadges(); go('admin', { ...S.p }); },
   // marca
   swatch: d => { const i = document.querySelector(`[name="${d.k}"][type=color]`); i.value = d.c; i.dispatchEvent(new Event('input', { bubbles: true })); },
   clearImg: (d, el) => { const f = el.closest('.field'); f.querySelector('input[type=hidden]').value = ''; f.querySelector('.thumb').classList.add('hidden'); el.remove(); },
@@ -661,6 +705,8 @@ async function reorder(list, id, dir, saveFn) {
 
 // ---------------------------------------------------------------- envios de formulário
 const FORM = {
+  ask: async (fd, f) => { await api.askQuestion(fd.get('lesson'), String(fd.get('body')).trim()); toast('Mensagem enviada! A resposta aparece aqui na aula.'); go('lesson', { ...S.p }); },
+  answer: async fd => { const a = String(fd.get('answer')).trim(); if (!a) throw new Error('Escreva a resposta.'); await api.answerQuestion(fd.get('id'), a); toast('Resposta enviada ao aluno!'); await refreshBadges(); go('admin', { ...S.p }); },
   comment: async (fd, f) => { await api.addComment(fd.get('lesson'), String(fd.get('body')).trim()); toast('Comentário publicado!'); go('lesson', { ...S.p }); },
   myname: async fd => { const n = String(fd.get('name')).trim(); await api.updateMyName(n); S.user.full_name = n; toast('Nome atualizado!'); render(); },
   login: async fd => afterLogin(await api.signIn(fd.get('email'), fd.get('password'))),

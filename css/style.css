@@ -309,3 +309,29 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 15px; }
 .lf-row .grow { flex: 1; font-size: 14px; font-weight: 500; }
 .lf-box input[type=file] { margin-top: 10px; }
 .les .dur { display: inline-flex; align-items: center; gap: 4px; }
+
+/* dúvidas privadas */
+.notice { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: 18px 0 6px; padding: 14px 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 14%, var(--bg)); color: var(--ink); font: 500 15px Inter, sans-serif; cursor: pointer; }
+.notice > span { flex: 1; }
+.notice svg { color: var(--primary); flex: none; }
+.ask-form { background: var(--surface); border-radius: 16px; padding: 16px; display: grid; gap: 10px; }
+.ask-lock { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--muted); }
+.ask-lock svg { color: var(--primary); flex: none; margin-top: 1px; }
+.ask-form textarea { min-height: 96px; }
+.qa { border-top: 1px solid var(--line); padding: 12px 0; }
+.qa-q, .qa-a { display: flex; gap: 12px; }
+.qa p { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.qa-a { margin: 10px 0 0 22px; padding: 10px 12px; border-radius: 12px; background: var(--surface); border-left: 3px solid var(--accent); }
+.qa-a.new { background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+.qa-wait { margin: 8px 0 0 44px; }
+.avatar.brandav { background: var(--primary); color: #fff; }
+.msg { border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 14px 0; background: var(--bg); }
+.msg.unread { border-color: color-mix(in srgb, var(--accent) 70%, transparent); box-shadow: inset 4px 0 0 var(--accent); }
+.msg header { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.msg header .grow { flex: 1; min-width: 200px; }
+.msg-body { white-space: pre-line; overflow-wrap: anywhere; font-size: 15px; margin: 12px 0; padding: 12px; background: var(--surface); border-radius: 12px; }
+.msg form { display: grid; gap: 8px; }
+.msg textarea { min-height: 80px; }
+.admin-nav .count:not(:empty) { margin-left: 8px; background: var(--accent); color: var(--on-accent); border-radius: 99px; font-size: 12px; padding: 1px 8px; }
+.dock button { position: relative; }
+.dock .dot { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #e5484d; color: #fff; font: 700 11px/18px Inter, sans-serif; text-align: center; }
