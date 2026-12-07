@@ -13,7 +13,7 @@ window.APP_CONFIG = {
   //   "supabase" -> Supabase Storage (simples, mas caro quando os alunos assistem muito)
   //   "r2"       -> Cloudflare R2 (grátis até 10 GB guardados, entrega sempre grátis)
   //                 Precisa da função "r2" publicada no Supabase (veja o README).
-  VIDEO_STORAGE: "supabase",
+  VIDEO_STORAGE: "r2",
 
   // Validade (em segundos) do link temporário de cada vídeo.
   VIDEO_LINK_SECONDS: 4 * 60 * 60,
